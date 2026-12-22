@@ -162,6 +162,7 @@ func verify_declarations(sources: Dictionary) -> void:
 func verify_prohibited(sources: Dictionary) -> void:
 	var untyped_math: RegEx = RegEx.create_from_string("(?<![\\w.])(max|min|clamp|lerp|abs|sign)\\(")
 	var inner_class: RegEx = RegEx.create_from_string("(?m)^\\s*class\\s+\\w")
+	var static_member: RegEx = RegEx.create_from_string("(?m)^\\s*static\\s+(func|var)\\b")
 	var preload_var: RegEx = RegEx.create_from_string("(?m)^\\s*(@\\w+\\s+)?var\\s.*\\bpreload\\(")
 	# connect(func ...) is the lambda form; anything else after the paren is a method reference.
 	var method_reference: RegEx = RegEx.create_from_string("\\.connect\\(\\s*(?!func\\b)\\S")
@@ -174,7 +175,7 @@ func verify_prohibited(sources: Dictionary) -> void:
 		check(!raw.contains("gdformat:"), "no gdformat suppression: " + file_name)
 		check(!raw.contains("##"), "no doc-comments: " + file_name)
 		check(!text.contains("Vector2i"), "no Vector2i: " + file_name)
-		check(!text.contains("static "), "no static functions or variables: " + file_name)
+		check(static_member.search(text) == null, "no static functions or variables: " + file_name)
 		check(!text.contains("@tool"), "no tool scripts: " + file_name)
 		check(!text.contains("@abstract"), "no abstract: " + file_name)
 		check(!text.contains("@icon"), "no icon annotation: " + file_name)
