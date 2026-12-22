@@ -152,13 +152,19 @@ func _onready_declarations(text: String) -> Array[String]:
 	return out
 
 
-# The engine reports each member's type, so an enum reads as the int it is.
+# The engine reports each member's type, so an enum reads as the int it is. It lists the
+# inherited members too. Those belong to the base script's own file, so they are dropped.
 func _typed_members(file_name: String) -> Dictionary[String, Dictionary]:
 	var out: Dictionary[String, Dictionary] = {}
 	var script: GDScript = load(SCRIPTS_DIR + file_name)
 	for property: Dictionary in script.get_script_property_list():
 		var member: String = property["name"]
 		out[member] = property
+	var base: Script = script.get_base_script()
+	if base:
+		for property: Dictionary in base.get_script_property_list():
+			var inherited: String = property["name"]
+			var _erased: bool = out.erase(inherited)
 	return out
 
 
