@@ -165,6 +165,8 @@ func verify_prohibited(sources: Dictionary) -> void:
 	# `is not` and `not in` are operators of their own and stay legal.
 	var not_keyword: RegEx = RegEx.create_from_string("(?<!\\bis )\\bnot\\b(?! in\\b)")
 	var print_call: RegEx = RegEx.create_from_string("(?<![\\w.])print(s|t|raw|_rich|_debug)?\\(")
+	# The compiler lets a const that preloads a script through without a type.
+	var untyped_const: RegEx = RegEx.create_from_string("(?m)^\\s*const\\s+\\w+\\s*=")
 	var preload_var: RegEx = RegEx.create_from_string("(?m)^\\s*(@\\w+\\s+)?var\\s.*\\bpreload\\(")
 	# connect(func ...) is the lambda form; anything else after the paren is a method reference.
 	var method_reference: RegEx = RegEx.create_from_string("\\.connect\\(\\s*(?!func\\b)\\S")
@@ -185,6 +187,7 @@ func verify_prohibited(sources: Dictionary) -> void:
 		check(not_keyword.search(text) == null, "negation uses ! not the not keyword: " + file_name)
 		check(print_call.search(text) == null, "no print in committed code: " + file_name)
 		check(inner_class.search(text) == null, "no inner classes: " + file_name)
+		check(untyped_const.search(text) == null, "a const is typed: " + file_name)
 		check(preload_var.search(text) == null, "a preload is a const, never a var: " + file_name)
 		check(!text.contains("extends Resource"), "no custom Resource subclasses: " + file_name)
 		check(
@@ -274,7 +277,8 @@ func verify_asserts(sources: Dictionary) -> void:
 		var references: Array[String] = []
 		for property: Dictionary in script.get_script_property_list():
 			var type: int = property["type"]
-			if type in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
+			# Every type from NodePath up is a reference or a container; below it are values.
+			if type >= TYPE_NODE_PATH:
 				var property_name: String = property["name"]
 				references.append(property_name)
 		for line: String in text.split("\n"):
@@ -297,7 +301,10 @@ func verify_asserts(sources: Dictionary) -> void:
 
 
 func verify_node_access(sources: Dictionary) -> void:
-	var node_grab: RegEx = RegEx.create_from_string("\\b(preload|load|get_parent|get_children|get_tree)\\(|\\bowner\\b")
+	# get_node and find_child are refused in the whole file further down.
+	var node_grab: RegEx = RegEx.create_from_string(
+		"\\b(preload|load|get_parent|get_children|get_tree|get_viewport|get_window|find_parent)\\(|\\bowner\\b"
+	)
 	# %Name is a scene-unique path. Modulo in this style always carries spaces,
 	# so a % glued to an identifier is a path, not arithmetic.
 	var unique_name: RegEx = RegEx.create_from_string("%[A-Za-z_]")
@@ -311,7 +318,7 @@ func verify_node_access(sources: Dictionary) -> void:
 		)
 		check(!text.contains("$"), "no $ scene paths: " + file_name)
 		check(!unique_name.search(text), "no %UniqueName scene paths: " + file_name)
-		check(!text.contains("get_node("), "no get_node calls: " + file_name)
+		check(!text.contains("get_node(") and !text.contains("get_node_or_null("), "no get_node calls: " + file_name)
 		check(!text.contains("has_node("), "no has_node calls: " + file_name)
 		check(!text.contains("find_child"), "no find_child or find_children calls: " + file_name)
 		check(!text.contains("NodePath("), "no NodePath literals in a script: " + file_name)

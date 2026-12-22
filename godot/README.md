@@ -18,6 +18,6 @@ There are no suppressions anywhere.
 `tests/verify.gd` is silent when every check passes and prints each failure when one
 does not. Most checks read the scripts back as text and assert the style holds —
 declaration shape, tabs, line length, assert messages, no prohibited
-construct. Typing is the compiler's job, member order and naming are `gdlint`'s. The rest exercise the runtime behaviour: the
+construct. Typing is the compiler's job, bar one `const` form it lets through. Member order and naming are `gdlint`'s. The rest exercise the runtime behaviour: the
 state machine's blocked states, the buffers decaying through the physics tick, the clamping setter, the config
 boundary, and typed damage through the base class.
