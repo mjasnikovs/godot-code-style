@@ -135,19 +135,24 @@ Two forms, no third.
 
 Never build a `Timer` just to wait inside a function that is already running.
 
-**After every `await`, the node may be gone.** The function resumes on a later frame,
-and nothing stops the scene from freeing `self` in between. Check before touching the
-tree again:
+**After every `await`, the node may have left the tree.** The function resumes on a later
+frame, and nothing stops the scene from removing `self` in between. `get_tree()` then
+returns null. Check before touching the tree again:
 
 ```gdscript
 	await get_tree().create_timer(0.4).timeout
-	if !is_instance_valid(self):
+	if !is_inside_tree():
 		return
 ```
 
-This is the crash that survives review, because it only fires when the timing lines
+This is the error that survives review, because it only fires when the timing lines
 up. Any `await` followed by a node access needs the guard in game code. A gdUnit4
-suite or a self-test harness is not freed while it waits, so it carries none.
+suite or a self-test harness stays in the tree while it waits, so it carries none.
+
+`is_instance_valid(self)` is not the guard. Measured on 4.8: a function whose node was
+freed never resumes at all, and a removed node still counts as valid. Use
+`is_instance_valid(other)` for a different node you held across the `await`; that one
+can be freed.
 
 ## 4. The ad-hoc `Timer`
 

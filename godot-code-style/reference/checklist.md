@@ -122,7 +122,7 @@ guide.
 | `enum-element-name` wants SCREAMING | lowercase only: `enum State { idle, walk, jump }` |
 | `load-constant-name` also accepts PascalCase | SCREAMING only: `const GOLD_SCENE: PackedScene = preload(...)` |
 | `class-variable-name` wants snake_case | also the per-instance `var SPEED` |
-| `class-load-variable-name` and `function-preload-variable-name` also accept PascalCase | snake_case only, for a preload held in a `var` |
+| `class-load-variable-name` and `function-preload-variable-name` also accept PascalCase | snake_case only. A `var` holds a runtime `load()`; a preload is always a `const` |
 | `class-definitions-order` puts signals before the enums and `@onready` after the plain vars | signals after the plain vars, `@onready` right after the exports |
 
 `constant-name` keeps its default, which is SCREAMING only.
@@ -150,6 +150,7 @@ class-definitions-order:
 
 load-constant-name: '_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*'
 class-variable-name: '_?([a-z][a-z0-9]*(_[a-z0-9]+)*|[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)'
+function-variable-name: '_?[a-z][a-z0-9]*(_[a-z0-9]+)*'
 class-load-variable-name: '_?[a-z][a-z0-9]*(_[a-z0-9]+)*'
 function-preload-variable-name: '_?[a-z][a-z0-9]*(_[a-z0-9]+)*'
 enum-element-name: '[a-z][a-z0-9]*(_[a-z0-9]+)*'
@@ -161,7 +162,8 @@ replace — `trailing-whitespace`, `unnecessary-pass`, `unused-argument`,
 config with `gdlint -d`; this short file is the whole thing.
 
 Four of these lines narrow a rule to the one form the style allows. One widens a
-rule to accept a form the style requires, the line length widens 100 to 120, and the
+rule to accept a form the style requires, `function-variable-name` repeats the 4.8.0
+default because 4.5.0 rejects `var _error`, the line length widens 100 to 120, and the
 order list moves the signals and the `@onready` vars. None of them turns a check off. The `disable:` list stays empty.
 
 Three defaults decide how big things get, and the style keeps all three:
@@ -189,7 +191,8 @@ gdlint scripts/
 
 **Configuring a rule project-wide is not suppression.** It declares the style once, in
 one file, where review can see it. A per-line `# gdlint:ignore=` hides one violation
-from that declaration, and stays banned. Same line as `@warning_ignore`.
+from that declaration, and stays banned. So do `# gdlint: disable=` and, new in gdtoolkit
+4.8.0, `# gdformat: off`. Same line as `@warning_ignore`.
 
 ## `.gdformatrc`
 
@@ -317,8 +320,8 @@ autoload. It does not register autoloads, so every script that names one fails w
       failures; a harness is silent on a pass.
 - [ ] No method called through `owner` or `get_parent()`. Typed `@export` reference to
       a real class instead, with a shared base class where a family needs one.
-- [ ] Every `await` followed by a node access has an `is_instance_valid(self)` guard in
-      game code. A suite or harness is not freed while it waits, so it has none.
+- [ ] Every `await` followed by a node access has an `is_inside_tree()` guard in
+      game code. A suite or harness stays in the tree while it waits, so it has none.
 - [ ] Discarded returns assigned to a typed `_`-prefixed throwaway.
 - [ ] Filenames snake_case and matching the `class_name`. Double-quoted strings.
       `StringName` (`&"idle"`) for engine name comparisons.

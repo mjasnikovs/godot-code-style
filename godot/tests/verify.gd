@@ -161,23 +161,28 @@ func verify_declarations(sources: Dictionary) -> void:
 
 func verify_prohibited(sources: Dictionary) -> void:
 	var untyped_math: RegEx = RegEx.create_from_string("(?<![\\w.])(max|min|clamp|lerp|abs|sign)\\(")
+	var inner_class: RegEx = RegEx.create_from_string("(?m)^\\s*class\\s+\\w")
+	var preload_var: RegEx = RegEx.create_from_string("(?m)^\\s*(@\\w+\\s+)?var\\s.*\\bpreload\\(")
 	# connect(func ...) is the lambda form; anything else after the paren is a method reference.
 	var method_reference: RegEx = RegEx.create_from_string("\\.connect\\(\\s*(?!func\\b)\\S")
 	for file_name: String in sources.keys():
 		var raw: String = sources[file_name]
 		var text: String = strip_noise(raw)
 		check(!text.contains("@warning_ignore"), "no warning suppression: " + file_name)
-		check(!text.contains("gdlint:ignore"), "no gdlint suppression: " + file_name)
-		check(!text.contains("##"), "no doc-comments: " + file_name)
+		# Comments are stripped from text, so what lives in a comment is read from raw.
+		check(!raw.contains("gdlint:"), "no gdlint suppression: " + file_name)
+		check(!raw.contains("gdformat:"), "no gdformat suppression: " + file_name)
+		check(!raw.contains("##"), "no doc-comments: " + file_name)
 		check(!text.contains("Vector2i"), "no Vector2i: " + file_name)
-		check(!text.contains("static func"), "no static functions: " + file_name)
+		check(!text.contains("static "), "no static functions or variables: " + file_name)
 		check(!text.contains("@tool"), "no tool scripts: " + file_name)
 		check(!text.contains("@abstract"), "no abstract: " + file_name)
 		check(!text.contains("@icon"), "no icon annotation: " + file_name)
 		check(!text.contains("func _on_"), "no func _on_* names at all: " + file_name)
 		for keyword: String in ["if not ", "and not ", "or not ", "while not ", "return not "]:
 			check(!text.contains(keyword), "negation uses ! not the not keyword: " + file_name)
-		check(!text.contains("class Inner"), "no inner classes: " + file_name)
+		check(inner_class.search(text) == null, "no inner classes: " + file_name)
+		check(preload_var.search(text) == null, "a preload is a const, never a var: " + file_name)
 		check(!text.contains("extends Resource"), "no custom Resource subclasses: " + file_name)
 		check(
 			method_reference.search(text) == null, "every connection is a lambda, not a method reference: " + file_name

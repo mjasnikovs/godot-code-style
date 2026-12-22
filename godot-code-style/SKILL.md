@@ -240,7 +240,7 @@ does not compile.
 
 `@warning_ignore` does not appear in this style, in any form. Neither does
 `@warning_ignore_start` / `@warning_ignore_restore`, the Godot 3 `# warning-ignore:`
-comment, a `# gdlint:ignore=` comment, nor lowering a warning level in `project.godot`.
+comment, a `# gdlint:ignore=` or `# gdlint: disable=` comment, `# gdformat: off`, nor lowering a warning level in `project.godot`.
 
 One exception, for gdUnit4 test suites only. Their fluent asserts return values
 nobody keeps, and their `await`s are on calls typed as plain returns. So a suite
@@ -254,8 +254,8 @@ allowed: a fuzzer parameter keeps `:=`; a test reaches a node of the scene under
 test with `runner.find_child(...)`; it may emit an engine signal the scene declares,
 such as a `Button`'s `pressed`, to stand in for the input; and a suite omits
 `class_name`, because gdUnit4 finds it by path. `print` stays out: a failed assert is
-the report. The `is_instance_valid(self)` guard after an `await` is for game code; a
-suite is not freed while it waits.
+the report. The `is_inside_tree()` guard after an `await` is for game code; a
+suite stays in the tree while it waits.
 
 A test harness that is not a gdUnit4 suite — a self-test scene — follows one rule. It
 prints nothing on a pass. On a failure it prints each one with `printerr` and quits

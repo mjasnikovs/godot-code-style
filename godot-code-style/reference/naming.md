@@ -67,9 +67,9 @@ const GOLD_SCENE: PackedScene = preload("res://scenes/items/gold.tscn")
 ```
 
 `.gdlintrc` enforces it: `constant-name` keeps gdlint's SCREAMING default, and
-`load-constant-name` is narrowed to SCREAMING only. A preload held in a `var` is
-snake_case, because `class-load-variable-name` and `function-preload-variable-name`
-are narrowed too.
+`load-constant-name` is narrowed to SCREAMING only. A runtime `load()` held in
+a `var` is snake_case: `class-load-variable-name` and `function-preload-variable-name`
+are narrowed too. A preload never goes in a `var`.
 
 Tuning dials for one behaviour sit adjacent in the same file:
 

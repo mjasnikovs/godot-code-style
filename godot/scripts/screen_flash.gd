@@ -22,10 +22,10 @@ func flash() -> void:
 	var _step: PropertyTweener = tween.tween_property(rect, "modulate:a", 0.0, 0.3).set_ease(Tween.EaseType.EASE_OUT)
 
 
-# After an await the node may already be freed. Guard before touching the tree.
+# After an await the node may have left the tree. Guard before touching it.
 func flash_twice() -> void:
 	flash()
 	await get_tree().create_timer(0.1).timeout
-	if !is_instance_valid(self):
+	if !is_inside_tree():
 		return
 	flash()

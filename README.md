@@ -105,7 +105,7 @@ godot --headless tests/verify.tscn --quit-after 400   # must print nothing, exit
 ```
 
 All 50 of Godot's GDScript warnings are set to **error**, including `untyped_declaration`,
-`inferred_declaration` and all five `unsafe_*` checks. The project refuses to run if
+`inferred_declaration` and all five `unsafe_*` checks. A script refuses to load if
 one fires, and there is not a single suppression in it.
 
 ## What measuring changed
@@ -122,6 +122,7 @@ one fires, and there is not a single suppression in it.
 | 23 warnings as errors, a lowercase `const`, two ways to preload | all 50 warnings, SCREAMING constants only, `const` preloads only |
 | an unread loop counter fires `unused_variable` | it fires nothing; `_i` is a naming rule, not a fix for a warning |
 | a formatted file always passes the lint's length check | not a long string or comment; `gdformat` cannot split either |
+| `is_instance_valid(self)` after an `await` | `is_inside_tree()` — a freed node never resumes, a removed one does |
 
 ## Read it
 
