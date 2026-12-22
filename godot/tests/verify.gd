@@ -131,6 +131,37 @@ func read_files(directory: String, extension: String) -> Dictionary:
 	return out
 
 
+# The members that hold an object, or a container that can hold one. The engine reports
+# the type, so an enum reads as the int it is.
+func object_members(file_name: String) -> Array[String]:
+	var out: Array[String] = []
+	var script: GDScript = load(SCRIPTS_DIR + file_name)
+	for property: Dictionary in script.get_script_property_list():
+		var type: int = property["type"]
+		var hint: String = property["hint_string"]
+		var is_container: bool = type == TYPE_ARRAY or type == TYPE_DICTIONARY
+		if type == TYPE_OBJECT or (is_container and holds_objects(hint)):
+			var member: String = property["name"]
+			out.append(member)
+	return out
+
+
+# A container's hint names its element types, key and value split by a semicolon. An export
+# gives a type number first, "24/34:Node2D". A plain member gives the bare name, "Node2D".
+# An untyped container has no hint and can hold anything.
+func holds_objects(hint: String) -> bool:
+	if hint.is_empty():
+		return true
+	var project_classes: Array[String] = []
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		var project_class: String = entry["class"]
+		project_classes.append(project_class)
+	for element: String in hint.split(";"):
+		if element.begins_with(str(TYPE_OBJECT)) or ClassDB.class_exists(element) or project_classes.has(element):
+			return true
+	return false
+
+
 # --- 1. Declaration and file shape ------------------------------------------
 
 
@@ -269,21 +300,11 @@ func verify_layout(sources: Dictionary) -> void:
 
 
 # Value exports (int, String, an enum) carry a default and are not asserted. Node and
-# resource exports are, and arrays of them, because a missing one is silent.
-# The engine reports the type, so an enum reads as the int it is.
+# resource exports are, and containers of them, because a missing one is silent.
 func verify_asserts(sources: Dictionary) -> void:
 	for file_name: String in sources.keys():
 		var text: String = sources[file_name]
-		var script: GDScript = load(SCRIPTS_DIR + file_name)
-		var references: Array[String] = []
-		for property: Dictionary in script.get_script_property_list():
-			var type: int = property["type"]
-			# The hint of a typed array opens with its element type. An array of values may be empty.
-			var hint: String = property["hint_string"]
-			var holds_objects: bool = type == TYPE_ARRAY and hint.begins_with(str(TYPE_OBJECT))
-			if type == TYPE_OBJECT or holds_objects:
-				var property_name: String = property["name"]
-				references.append(property_name)
+		var references: Array[String] = object_members(file_name)
 		for line: String in text.split("\n"):
 			var trimmed: String = line.strip_edges()
 			if !trimmed.begins_with("@export var"):
@@ -305,17 +326,13 @@ func verify_asserts(sources: Dictionary) -> void:
 
 func verify_node_access(sources: Dictionary) -> void:
 	var node_call: RegEx = RegEx.create_from_string("\\b(owner|get_parent\\(\\))\\.\\w+\\(")
-	# Storing the node is the grab; a property read from it is a value. get_node and
-	# find_child are refused in the whole file further down.
-	var node_grab: RegEx = RegEx.create_from_string(
-		"\\b(preload|load|find_parent)\\(|\\b(owner|get_(parent|tree|viewport|window)\\(\\))(\\s+as\\s+\\w+)?$"
-	)
 	# %Name is a scene-unique path. Modulo in this style always carries spaces,
 	# so a % glued to an identifier is a path, not arithmetic.
 	var unique_name: RegEx = RegEx.create_from_string("%[A-Za-z_]")
 	for file_name: String in sources.keys():
 		var raw: String = sources[file_name]
 		var text: String = strip_noise(raw)
+		var references: Array[String] = object_members(file_name)
 		check(!text.contains("get_tree().get_root().get_node"), "no raw root grabs outside the autoload: " + file_name)
 		check(node_call.search(text) == null, "no method calls through owner or get_parent(): " + file_name)
 		check(!text.contains("$"), "no $ scene paths: " + file_name)
@@ -331,8 +348,13 @@ func verify_node_access(sources: Dictionary) -> void:
 			var trimmed: String = line.strip_edges()
 			if !trimmed.begins_with("@onready"):
 				continue
+			# A value may be read from anywhere. An object is made here, or listed by get_children().
+			var member: String = trimmed.split(" ")[2].split(":")[0]
+			var is_made: bool = (
+				trimmed.contains(".new(") or trimmed.contains("= [") or trimmed.contains("get_children()")
+			)
 			check(
-				node_grab.search(trimmed) == null,
+				!references.has(member) or is_made,
 				"@onready is a derived value, never a preload or a node grab: " + file_name + " " + trimmed
 			)
 
