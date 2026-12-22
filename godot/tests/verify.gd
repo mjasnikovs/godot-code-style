@@ -493,6 +493,11 @@ func verify_preloads() -> void:
 func verify_warning_settings() -> void:
 	var shader_errors: bool = ProjectSettings.get_setting(SHADER_ERRORS_KEY, false)
 	check(shader_errors, "shader warnings are errors: " + SHADER_ERRORS_KEY)
+	# Two settings switch every warning off while each level still reads 2.
+	var enabled: bool = ProjectSettings.get_setting(WARNING_PREFIX + "enable", false)
+	check(enabled, "warnings are switched on: " + WARNING_PREFIX + "enable")
+	var rules: Dictionary = ProjectSettings.get_setting(WARNING_PREFIX + "directory_rules", {})
+	check(rules == {"res://addons": 0}, "only addons are exempt: " + WARNING_PREFIX + "directory_rules")
 	for warning: String in WARNINGS:
 		var key: String = WARNING_PREFIX + warning
 		var level: int = ProjectSettings.get_setting(key, 0)
