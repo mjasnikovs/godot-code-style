@@ -131,35 +131,29 @@ func read_files(directory: String, extension: String) -> Dictionary:
 	return out
 
 
-# The members that hold an object, or a container that can hold one. The engine reports
-# the type, so an enum reads as the int it is.
-func object_members(file_name: String) -> Array[String]:
-	var out: Array[String] = []
+# The engine reports each member's type, so an enum reads as the int it is.
+func typed_members(file_name: String) -> Dictionary[String, Dictionary]:
+	var out: Dictionary[String, Dictionary] = {}
 	var script: GDScript = load(SCRIPTS_DIR + file_name)
 	for property: Dictionary in script.get_script_property_list():
-		var type: int = property["type"]
-		var hint: String = property["hint_string"]
-		var is_container: bool = type == TYPE_ARRAY or type == TYPE_DICTIONARY
-		if type == TYPE_OBJECT or (is_container and holds_objects(hint)):
-			var member: String = property["name"]
-			out.append(member)
+		var member: String = property["name"]
+		out[member] = property
 	return out
 
 
-# A container's hint names its element types, key and value split by a semicolon. An export
-# gives a type number first, "24/34:Node2D". A plain member gives the bare name, "Node2D".
-# An untyped container has no hint and can hold anything.
-func holds_objects(hint: String) -> bool:
-	if hint.is_empty():
+# A Variant reports TYPE_NIL and can hold an object. So can a container with no element
+# type, or one of objects, Variants or containers. An export's hint lists the element
+# types by number, "24/34:Node2D", with key and value split by a semicolon.
+func can_hold_object(property: Dictionary) -> bool:
+	var type: int = property["type"]
+	if type == TYPE_OBJECT or type == TYPE_NIL:
 		return true
-	var project_classes: Array[String] = []
-	for entry: Dictionary in ProjectSettings.get_global_class_list():
-		var project_class: String = entry["class"]
-		project_classes.append(project_class)
-	for element: String in hint.split(";"):
-		if element.begins_with(str(TYPE_OBJECT)) or ClassDB.class_exists(element) or project_classes.has(element):
-			return true
-	return false
+	if type != TYPE_ARRAY and type != TYPE_DICTIONARY:
+		return false
+	var hint: String = property["hint_string"]
+	var types: String = "|".join([str(TYPE_NIL), str(TYPE_OBJECT), str(TYPE_DICTIONARY), str(TYPE_ARRAY), "Variant"])
+	var element: RegEx = RegEx.create_from_string("(^|;)(" + types + ")\\b")
+	return hint.is_empty() or element.search(hint) != null
 
 
 # --- 1. Declaration and file shape ------------------------------------------
@@ -304,13 +298,13 @@ func verify_layout(sources: Dictionary) -> void:
 func verify_asserts(sources: Dictionary) -> void:
 	for file_name: String in sources.keys():
 		var text: String = sources[file_name]
-		var references: Array[String] = object_members(file_name)
+		var members: Dictionary[String, Dictionary] = typed_members(file_name)
 		for line: String in text.split("\n"):
 			var trimmed: String = line.strip_edges()
 			if !trimmed.begins_with("@export var"):
 				continue
 			var export_name: String = trimmed.split(" ")[2].split(":")[0]
-			if !references.has(export_name):
+			if !members.has(export_name) or !can_hold_object(members[export_name]):
 				continue
 			# gdformat wraps a long assert, so its condition can sit on the next line.
 			var asserted: RegEx = RegEx.create_from_string("assert\\(\\s*!?" + export_name + "\\b")
@@ -332,7 +326,7 @@ func verify_node_access(sources: Dictionary) -> void:
 	for file_name: String in sources.keys():
 		var raw: String = sources[file_name]
 		var text: String = strip_noise(raw)
-		var references: Array[String] = object_members(file_name)
+		var members: Dictionary[String, Dictionary] = typed_members(file_name)
 		check(!text.contains("get_tree().get_root().get_node"), "no raw root grabs outside the autoload: " + file_name)
 		check(node_call.search(text) == null, "no method calls through owner or get_parent(): " + file_name)
 		check(!text.contains("$"), "no $ scene paths: " + file_name)
@@ -348,13 +342,14 @@ func verify_node_access(sources: Dictionary) -> void:
 			var trimmed: String = line.strip_edges()
 			if !trimmed.begins_with("@onready"):
 				continue
-			# A value may be read from anywhere. An object is made here, or listed by get_children().
+			# A single object is made here with .new(). A value or a container may be derived from
+			# another member, but not looked up in a group.
 			var member: String = trimmed.split(" ")[2].split(":")[0]
-			var is_made: bool = (
-				trimmed.contains(".new(") or trimmed.contains("= [") or trimmed.contains("get_children()")
-			)
+			var type: int = members[member]["type"] if members.has(member) else TYPE_NIL
+			var is_object: bool = type == TYPE_OBJECT or type == TYPE_NIL
+			var is_lookup: bool = trimmed.contains("load(") or trimmed.contains("_in_group(")
 			check(
-				!references.has(member) or is_made,
+				!is_lookup and (!is_object or trimmed.contains(".new(")),
 				"@onready is a derived value, never a preload or a node grab: " + file_name + " " + trimmed
 			)
 
