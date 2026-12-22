@@ -6,6 +6,7 @@ const APOSTROPHE: String = "'"
 # gdformat rewrites a string holding a double quote into single quotes, so it is a code point.
 const DOUBLE_QUOTE: int = 34
 const WARNING_PREFIX: String = "debug/gdscript/warnings/"
+const SHADER_ERRORS_KEY: String = "debug/shader_language/warnings/treat_warnings_as_errors"
 const WARNINGS: Array[String] = [
 	"unassigned_variable",
 	"unassigned_variable_op_assign",
@@ -53,6 +54,7 @@ const WARNINGS: Array[String] = [
 	"native_method_override",
 	"get_node_default_without_onready",
 	"onready_with_export",
+	"onready_with_cast",
 	"property_used_as_function",
 	"constant_used_as_function",
 	"function_used_as_property"
@@ -448,6 +450,8 @@ func verify_preloads() -> void:
 # is a setting Godot accepts, stores and never reads, so the block reads as present
 # while nothing enforces it.
 func verify_warning_settings() -> void:
+	var shader_errors: bool = ProjectSettings.get_setting(SHADER_ERRORS_KEY, false)
+	check(shader_errors, "shader warnings are errors: " + SHADER_ERRORS_KEY)
 	for warning: String in WARNINGS:
 		var key: String = WARNING_PREFIX + warning
 		check(ProjectSettings.has_setting(key), "warning is set at its real key: " + key)

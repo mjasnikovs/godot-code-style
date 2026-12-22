@@ -9,11 +9,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Godot
         run: |
-          VERSION=4.7.2
+          VERSION=4.8
           curl -fsSL -o godot.zip \
             "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_linux.x86_64.zip"
           unzip -q godot.zip
@@ -22,7 +22,7 @@ jobs:
           godot --version
 
       - name: Install gdtoolkit
-        run: pip install "gdtoolkit==4.5.0"
+        run: pip install "gdtoolkit==4.8.0"
 
       - name: Import assets
         working-directory: godot
@@ -31,7 +31,7 @@ jobs:
       - name: Compile with every warning as an error
         working-directory: godot
         run: |
-          # project.godot sets all 49 warnings to level 2 (error). This only parses
+          # project.godot sets all 50 warnings to level 2 (error). This only parses
           # what the main scene reaches; the self-test below loads every script.
           status=0
           output=$(godot --headless --quit-after 180 2>&1) || status=$?

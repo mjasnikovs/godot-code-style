@@ -26,7 +26,7 @@ gdscript/warnings/unsafe_call_argument=2
 ```
 
 Those six make the typing self-enforcing. The full block in
-`reference/checklist.md` sets all 49 of Godot's warnings to `2`, so nothing only
+`reference/checklist.md` sets all 50 of Godot's warnings to `2`, so nothing only
 warns.
 
 The header is part of the key: through an API the name is
@@ -93,7 +93,7 @@ file-wide and one-line ignores the `godot-gdunit4` skill names, and nothing else
 
 ## Run it
 
-Needs Godot 4.7.2 or newer, and gdtoolkit 4.5.0 for `gdformat` and `gdlint`.
+Needs Godot 4.8 or newer, and gdtoolkit 4.8.0 for `gdformat` and `gdlint`.
 
 ```sh
 cd godot
@@ -104,7 +104,7 @@ gdlint scripts/ tests/
 godot --headless tests/verify.tscn --quit-after 400   # must print nothing, exit 0
 ```
 
-All 49 of Godot's GDScript warnings are set to **error**, including `untyped_declaration`,
+All 50 of Godot's GDScript warnings are set to **error**, including `untyped_declaration`,
 `inferred_declaration` and all five `unsafe_*` checks. The project refuses to run if
 one fires, and there is not a single suppression in it.
 
@@ -119,7 +119,9 @@ one fires, and there is not a single suppression in it.
 | formatted by hand, `gdformat` banned | `gdformat` at 120 owns layout — the claim that it splits `class_name X extends Y` was false on 4.5.0 |
 | a launch that prints nothing proves every script compiles | it proves only the scripts the main scene reaches; the self-test now loads every one |
 | the self-test printed a pass line | a `verify.gd` that fails to parse exits 0 too, so the self-test is silent on a pass and CI fails on any output |
-| 23 warnings as errors, a lowercase `const`, two ways to preload | all 49 warnings, SCREAMING constants only, `const` preloads only |
+| 23 warnings as errors, a lowercase `const`, two ways to preload | all 50 warnings, SCREAMING constants only, `const` preloads only |
+| an unread loop counter fires `unused_variable` | it fires nothing; `_i` is a naming rule, not a fix for a warning |
+| a formatted file always passes the lint's length check | not a long string or comment; `gdformat` cannot split either |
 
 ## Read it
 

@@ -13,15 +13,15 @@ description: >
 
 # GDScript code style (Godot 4)
 
-Verified against Godot 4.7.2 and gdtoolkit 4.5.0 by building the project in `godot/`
-and running it. Every rule below compiles with all 49 warnings as errors and no
+Verified against Godot 4.8 and gdtoolkit 4.8.0 by building the project in `godot/`
+and running it. Every rule below compiles with all 50 warnings as errors and no
 suppressions in game code, and the project's self-test checks that it stays that way.
 
 One dialect. Every script in the project looks like it was written by the same person
 in the same hour. Where Godot offers two ways to do a thing, this style picks one and
 the other is a bug.
 
-The style rests on one setting: **every GDScript warning is an error.** All 49 of
+The style rests on one setting: **every GDScript warning is an error.** All 50 of
 them. Turn that on first (`reference/checklist.md`). The rest of this
 document is what the codebase looks like once the compiler refuses anything else.
 
@@ -274,10 +274,11 @@ the ignorance and hides it. Fix the cause instead:
 | `unused_signal` | delete the signal, or emit it |
 | `return_value_discarded` | assign it to a typed `_`-prefixed throwaway |
 | `unused_parameter` | prefix it `_` |
-| `unused_variable` | prefix it `_` — a loop counter nobody reads is `for _i: int in range(n):` |
+| `unused_variable` | prefix it `_` |
 
 The last three rows are the only escape hatches, and all three change the code rather than
-muting the compiler. A `_`-prefixed identifier is exempt from the unused warnings, so
+muting the compiler. A `_`-prefixed local or parameter is exempt from the unused warnings.
+A `_`-prefixed member is not: unread, it fires `unused_private_class_variable`. So
 a return you genuinely do not want gets a name and a type anyway. Declare one
 throwaway per type per scope and reuse it:
 
@@ -293,6 +294,9 @@ Measured.
 ```gdscript
 	var _collided: bool = move_and_slide()
 ```
+
+A loop counter nobody reads is `for _i: int in range(n):`. The compiler does not warn
+about one, so this is a naming rule you keep by hand.
 
 If a warning cannot be fixed by typing something, the design is wrong — usually a
 `Node` reference being asked to behave like a class it has not been declared as.
@@ -336,8 +340,8 @@ script. Ask first, and say what the editor gains from running the code.
 A `@tool` script runs inside the editor as well as the game:
 
 - What it changes in a scene saves with the scene. There is no undo.
-- `queue_free()` deletes the node from the scene for good. Freeing the scene root
-  crashes the editor.
+- `queue_free()` deletes the node from the scene for good. Freeing a node the editor
+  is still using can crash it.
 - It spreads. Every script it calls must be `@tool` too. The editor exposes only the
   constants and static methods of a non-tool script, and this style has no statics.
 - A subclass drops tool mode unless it repeats `@tool`.

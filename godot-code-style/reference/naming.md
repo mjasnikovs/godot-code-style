@@ -67,7 +67,9 @@ const GOLD_SCENE: PackedScene = preload("res://scenes/items/gold.tscn")
 ```
 
 `.gdlintrc` enforces it: `constant-name` keeps gdlint's SCREAMING default, and
-`load-constant-name` is narrowed to SCREAMING only.
+`load-constant-name` is narrowed to SCREAMING only. A preload held in a `var` is
+snake_case, because `class-load-variable-name` and `function-preload-variable-name`
+are narrowed too.
 
 Tuning dials for one behaviour sit adjacent in the same file:
 
@@ -182,7 +184,7 @@ In the `.tscn` that slot is `spider = NodePath("World/Spider")`, and it resolves
 `instantiate()` only when the node line also carries
 `node_paths=PackedStringArray("spider")`. The editor writes that header when you
 drag the node into the slot. A hand-written scene that forgets it reads the export
-back as `null`, and the `_ready` assert is what says so. Measured on 4.7.2.
+back as `null`, and the `_ready` assert is what says so. Measured on 4.8.
 
 ## Custom setters
 
@@ -219,7 +221,7 @@ No exceptions and no inference.
 
 - Every `const`, member `var` and local `var` is annotated.
 - Every parameter is typed, every function has a return type, and void functions
-  write `-> void`. The one untyped parameter is a setter's: Godot 4.7.2 refuses
+  write `-> void`. The one untyped parameter is a setter's: Godot 4.8 refuses
   `set(value: int)` as a parse error and takes the type from the property.
 - `for` loops type the loop variable: `for i: int in range(5):`.
 - Lambda parameters are typed: `func(body: Node2D) -> void:`.
@@ -242,7 +244,7 @@ Double quotes, everywhere. Single quotes do not appear.
 One case needs care. `gdformat` rewrites `"\""` as `'"'`, so a string holding a double
 quote cannot stay double-quoted. Compare the character by code point instead, through
 a named constant: `line.unicode_at(index) == DOUBLE_QUOTE`. Measured on gdtoolkit
-4.5.0.
+4.8.0.
 
 Use `StringName` for anything the engine compares by name — animation names, input
 actions, group names. Node paths are not on the list, because a script never holds

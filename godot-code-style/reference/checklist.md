@@ -57,9 +57,11 @@ gdscript/warnings/inference_on_variant=2
 gdscript/warnings/native_method_override=2
 gdscript/warnings/get_node_default_without_onready=2
 gdscript/warnings/onready_with_export=2
+gdscript/warnings/onready_with_cast=2
 gdscript/warnings/property_used_as_function=2
 gdscript/warnings/constant_used_as_function=2
 gdscript/warnings/function_used_as_property=2
+shader_language/warnings/treat_warnings_as_errors=true
 ```
 
 The section header is part of the key. Anything setting these through an API —
@@ -68,12 +70,18 @@ path, `debug/gdscript/warnings/untyped_declaration`, not the line as it appears 
 the header. Godot accepts any name and creates the section for it, so a write that
 drops `debug/` lands in a `[gdscript]` section, is stored, and is never read. The
 block then looks present while nothing enforces it. `godot/tests/verify.gd` checks
-all 49 at the real key, and fails on a headerless twin.
+all 50 at the real key, and fails on a headerless twin.
 
-That is every warning Godot 4.7.2 has, in the order the engine lists them. Four
+The `gdscript/` lines are every GDScript warning Godot 4.8 has, in the order the engine lists
+them. `onready_with_cast` is new in 4.8. It fires on `@onready var a: T = $A as T`, which
+this style bans already; 4.7 has no such setting. Four
 ship as errors already; they are written out so the block states the whole rule. The
 editor drops those four lines the next time it saves `project.godot`, because they
 equal the default. They still read 2.
+
+The last line is for shaders. Every shader warning is on by default, and this turns each
+one into an error. It works in the editor's shader editor only. Measured on 4.8: a running
+game with an unused uniform and an unused local printed nothing, so CI does not catch one.
 
 Six of them make the typing self-enforcing. `untyped_declaration` and
 `inferred_declaration` together outlaw both `var x = 1` and `var x := 1`. The four
@@ -88,7 +96,7 @@ you have not declared yet — declare it.
 Three moves are legitimate, because each changes the code instead of muting the compiler:
 
 - Rename an unused parameter to `_name`.
-- Rename a loop counter nobody reads to `_i`.
+- Rename an unused local to `_name`.
 - Assign an unwanted return to a typed `_`-prefixed throwaway, one per type per scope.
 
 ```gdscript
@@ -100,13 +108,13 @@ Three moves are legitimate, because each changes the code instead of muting the 
 `return_value_discarded=2` is the warning that makes this necessary. `connect` returns
 an `int` and `move_and_slide` returns a `bool`, and you almost never want either.
 Annotate the connect throwaway as `int`, not `Error` — `Error` is an enum, so it fires
-`int_as_enum_without_cast` instead. Measured against Godot 4.7.2.
+`int_as_enum_without_cast` instead. Measured against Godot 4.8.
 
 ## `.gdlintrc`
 
 The compiler checks types. `gdlint` checks names and shape, and **its defaults
-disagree with this style in five places.** A config with only a line length in it fails
-on a correct file. Verified against gdtoolkit 4.5.0 by linting the examples in this
+disagree with this style in six places.** A config with only a line length in it fails
+on a correct file. Verified against gdtoolkit 4.8.0 by linting the examples in this
 guide.
 
 | gdlint default | This style |
@@ -114,7 +122,7 @@ guide.
 | `enum-element-name` wants SCREAMING | lowercase only: `enum State { idle, walk, jump }` |
 | `load-constant-name` also accepts PascalCase | SCREAMING only: `const GOLD_SCENE: PackedScene = preload(...)` |
 | `class-variable-name` wants snake_case | also the per-instance `var SPEED` |
-| `function-variable-name` forbids a leading `_` | also the `var _error` / `var _collided` throwaways |
+| `class-load-variable-name` and `function-preload-variable-name` also accept PascalCase | snake_case only, for a preload held in a `var` |
 | `class-definitions-order` puts signals before the enums and `@onready` after the plain vars | signals after the plain vars, `@onready` right after the exports |
 
 `constant-name` keeps its default, which is SCREAMING only.
@@ -142,7 +150,8 @@ class-definitions-order:
 
 load-constant-name: '_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*'
 class-variable-name: '_?([a-z][a-z0-9]*(_[a-z0-9]+)*|[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)'
-function-variable-name: '_?[a-z][a-z0-9]*(_[a-z0-9]+)*'
+class-load-variable-name: '_?[a-z][a-z0-9]*(_[a-z0-9]+)*'
+function-preload-variable-name: '_?[a-z][a-z0-9]*(_[a-z0-9]+)*'
 enum-element-name: '[a-z][a-z0-9]*(_[a-z0-9]+)*'
 ```
 
@@ -151,7 +160,7 @@ replace — `trailing-whitespace`, `unnecessary-pass`, `unused-argument`,
 `max-file-lines` and the rest still fire. Verified. So do not dump the full default
 config with `gdlint -d`; this short file is the whole thing.
 
-Two of these lines narrow a rule to the one form the style allows. Two widen a
+Four of these lines narrow a rule to the one form the style allows. One widens a
 rule to accept a form the style requires, the line length widens 100 to 120, and the
 order list moves the signals and the `@onready` vars. None of them turns a check off. The `disable:` list stays empty.
 
@@ -171,7 +180,7 @@ seven if-ladders over an enum sat behind it.
 
 `gdlint` searches for its config **upward from the current directory**, not from the
 file being linted. Run it from anywhere else and it silently uses defaults: measured,
-this project's correct `scripts/` then reports 24 errors, 10 of them in `player.gd`.
+this project's correct `scripts/` then reports 19 errors, 8 of them in `player.gd`.
 
 ```sh
 cd <project root>
@@ -192,8 +201,8 @@ line_length: 120
 
 Without it `gdformat` wraps at 100, and a line this style allows gets split.
 `gdformat` counts a tab as four columns and `gdlint` counts it as one, so
-`gdformat` is the stricter of the two and a formatted file always passes the
-lint's length check. A
+`gdformat` is the stricter of the two. It cannot split a long string or a comment,
+so one of those still fails the lint. A
 partial config merges with the defaults, like `.gdlintrc`. Like `gdlint`, it finds
 the file by searching upward from the current directory, so run it from the
 project root.
@@ -203,7 +212,7 @@ gdformat scripts/            # rewrite
 gdformat --check scripts/    # CI: exit 1 if any file would change
 ```
 
-What it changes, measured on gdtoolkit 4.5.0 against this style's own project:
+What it changes, measured on gdtoolkit 4.8.0 against this style's own project:
 
 - A guard's `return` moves to its own line: `if !target:` then `return`.
 - Enum braces get inner spaces: `enum Direction { left = -1, right = 1 }`.
@@ -211,7 +220,7 @@ What it changes, measured on gdtoolkit 4.5.0 against this style's own project:
   wrapped with `func(...)` on its own line inside the call.
 - `class_name X extends Y` stays on one line.
 
-Its output passes `gdlint` with the config above and compiles with all 49 as errors.
+Its output passes `gdlint` with the config above and compiles with all 50 as errors.
 
 ### An overridable method's parameters take a `_`
 
@@ -245,7 +254,7 @@ if [ -n "$output" ] || [ "$status" != 0 ]; then echo "$output"; exit 1; fi
 The exit code is checked as well as the output. Godot exits non-zero on a crash that
 prints nothing past the banner, and a `| grep` alone would swallow it.
 
-It only parses the scripts the main scene reaches. Measured on 4.7.2: an untyped
+It only parses the scripts the main scene reaches. Measured on 4.8: an untyped
 script nothing loads printed nothing, and the step passed. So the project also
 loads every script by path and checks `can_instantiate()` — `godot/tests/verify.gd`
 does it with the autoload registered.
@@ -267,7 +276,7 @@ autoload. It does not register autoloads, so every script that names one fails w
       `MIN_`/`MAX_` consts.
 - [ ] Every `const`, `var`, parameter, local, `for` variable and lambda parameter is
       explicitly typed. Every function ends in `-> Type`, including `-> void`. The one
-      untyped parameter is a setter's: Godot 4.7.2 refuses `set(value: int)`, and
+      untyped parameter is a setter's: Godot 4.8 refuses `set(value: int)`, and
       takes the type from the property.
 - [ ] Math through the typed helpers: `maxf`, `mini`, `clampf`, `lerpf`, never `max`.
 - [ ] `gdformat --check` is clean with `line_length: 120`. Tabs, not spaces.

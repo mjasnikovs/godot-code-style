@@ -16,7 +16,7 @@ signal enemy_died(enemy_node: Enemy)
 ### Emit through a typed method
 
 **`emit()` is varargs, so it is not type-checked.** A declared signal signature does
-nothing for the compiler. Measured against Godot 4.7.2 — both of these compile clean:
+nothing for the compiler. Measured against Godot 4.8 — both of these compile clean:
 
 ```gdscript
 signal thing_happened(node: Sprite2D)
@@ -35,7 +35,7 @@ and then only as a non-fatal error that execution continues past:
 
 ```
 ERROR: Error calling from signal 'thing_happened' to callable:
-Cannot convert argument 1 from String to Object.
+'GDScript::<anonymous lambda>': Cannot convert argument 1 from String to Object.
 ```
 
 With **no listener connected it is entirely silent** — no compile error, no runtime
@@ -78,7 +78,7 @@ Assign it to a typed `_`-prefixed throwaway, declared once per scope and reused:
 
 **The type is `int`, not `Error`.** `connect` is declared as returning `int`, and
 annotating the throwaway as `Error` fires `int_as_enum_without_cast`. Measured against
-Godot 4.7.2.
+Godot 4.8.
 
 `move_and_slide()` gets the same treatment: `var _collided: bool = move_and_slide()`.
 
