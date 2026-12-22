@@ -131,22 +131,22 @@ func read_files(directory: String, extension: String) -> Dictionary:
 	return out
 
 
-# gdformat wraps a long declaration inside its brackets, or after its annotation. This
+# gdformat wraps a long @onready declaration inside its brackets, or after its annotation. This
 # puts each one back on a single line. It takes text that strip_noise has cleaned.
-func _declarations(text: String, annotation: String) -> Array[String]:
+func _onready_declarations(text: String) -> Array[String]:
 	var out: Array[String] = []
 	var pending: String = ""
 	var depth: int = 0
 	for line: String in text.split("\n"):
 		var trimmed: String = line.strip_edges()
-		if pending.is_empty() and trimmed != annotation and !trimmed.begins_with(annotation + " var "):
+		if pending.is_empty() and trimmed != "@onready" and !trimmed.begins_with("@onready var "):
 			continue
 		pending = (pending + " " + trimmed).strip_edges()
 		for opening: String in ["(", "[", "{"]:
 			depth += trimmed.count(opening)
 		for closing: String in [")", "]", "}"]:
 			depth -= trimmed.count(closing)
-		if depth == 0 and pending != annotation:
+		if depth == 0 and pending != "@onready":
 			out.append(pending)
 			pending = ""
 	return out
@@ -323,9 +323,11 @@ func verify_asserts(sources: Dictionary) -> void:
 	for file_name: String in sources.keys():
 		var text: String = sources[file_name]
 		var members: Dictionary[String, Dictionary] = _typed_members(file_name)
-		for declaration: String in _declarations(strip_noise(text), "@export"):
-			var export_name: String = declaration.split(" ")[2].split(":")[0]
-			if !members.has(export_name) or !_needs_assert(members[export_name]):
+		for export_name: String in members.keys():
+			# Every @export form shows in the editor, @export_node_path included. Nothing else does.
+			var usage: int = members[export_name]["usage"]
+			var is_export: bool = usage & PROPERTY_USAGE_SCRIPT_VARIABLE and usage & PROPERTY_USAGE_EDITOR
+			if !is_export or !_needs_assert(members[export_name]):
 				continue
 			# gdformat wraps a long assert, so its condition can sit on the next line.
 			var asserted: RegEx = RegEx.create_from_string("assert\\(\\s*!?" + export_name + "\\b")
@@ -359,7 +361,7 @@ func verify_node_access(sources: Dictionary) -> void:
 		# get_children() picks nothing by position and stays allowed. get_child(i) is a
 		# path with a number instead of a name.
 		check(!text.contains("get_child("), "no get_child(i) index grabs: " + file_name)
-		for declaration: String in _declarations(text, "@onready"):
+		for declaration: String in _onready_declarations(text):
 			# A single object is made here with .new(). A value or a container may be derived from
 			# another member, but not looked up in a group.
 			var member: String = declaration.split(" ")[2].split(":")[0]
