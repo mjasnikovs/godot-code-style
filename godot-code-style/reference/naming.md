@@ -36,7 +36,7 @@ refers to it by that name, and the singleton's own type is never written out.
 ### The two meaningful prefixes
 
 `c_` is "current value". A state machine's live state is `c_state`; a character's live
-facing is `c_direction`. Every current-value var carries it.
+facing is `c_direction`, its live health `c_health`.
 
 `*_time` is a seconds countdown, always a `float`, always decayed per frame (pattern 2
 in `patterns.md`).

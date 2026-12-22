@@ -5,7 +5,7 @@ const MIN_SPEED: float = 35.0
 
 # Genuinely per-instance, so a SCREAMING var bounded by the MIN_/MAX_ pair.
 var SPEED: float = randf_range(MIN_SPEED, MAX_SPEED)
-var health: int = 30
+var c_health: int = 30
 
 
 func _physics_process(delta: float) -> void:
@@ -16,9 +16,9 @@ func _physics_process(delta: float) -> void:
 
 
 func take_damage(damage: int, direction: Direction) -> void:
-	health -= damage
+	c_health -= damage
 	knockback_buffer_time = KNOCKBACK_BUFFER_TIME
 	velocity.x = 40.0 * direction
-	if health <= 0:
+	if c_health <= 0:
 		Global.report_enemy_died(self)
 		queue_free()

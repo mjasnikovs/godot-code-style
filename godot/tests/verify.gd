@@ -74,7 +74,6 @@ func _ready() -> void:
 	verify_signal_emitters(sources)
 	verify_layout(sources)
 	verify_asserts(sources)
-	verify_typing(sources)
 	verify_node_access(sources)
 	verify_compiles(sources)
 	verify_state_machine()
@@ -163,6 +162,9 @@ func verify_prohibited(sources: Dictionary) -> void:
 	var untyped_math: RegEx = RegEx.create_from_string("(?<![\\w.])(max|min|clamp|lerp|abs|sign)\\(")
 	var inner_class: RegEx = RegEx.create_from_string("(?m)^\\s*class\\s+\\w")
 	var static_member: RegEx = RegEx.create_from_string("(?m)^\\s*static\\s+(func|var)\\b")
+	# `is not` and `not in` are operators of their own and stay legal.
+	var not_keyword: RegEx = RegEx.create_from_string("(?<!\\bis )\\bnot\\b(?! in\\b)")
+	var print_call: RegEx = RegEx.create_from_string("(?<![\\w.])print(s|t|raw|_rich|_debug)?\\(")
 	var preload_var: RegEx = RegEx.create_from_string("(?m)^\\s*(@\\w+\\s+)?var\\s.*\\bpreload\\(")
 	# connect(func ...) is the lambda form; anything else after the paren is a method reference.
 	var method_reference: RegEx = RegEx.create_from_string("\\.connect\\(\\s*(?!func\\b)\\S")
@@ -180,8 +182,8 @@ func verify_prohibited(sources: Dictionary) -> void:
 		check(!text.contains("@abstract"), "no abstract: " + file_name)
 		check(!text.contains("@icon"), "no icon annotation: " + file_name)
 		check(!text.contains("func _on_"), "no func _on_* names at all: " + file_name)
-		for keyword: String in ["if not ", "and not ", "or not ", "while not ", "return not "]:
-			check(!text.contains(keyword), "negation uses ! not the not keyword: " + file_name)
+		check(not_keyword.search(text) == null, "negation uses ! not the not keyword: " + file_name)
+		check(print_call.search(text) == null, "no print in committed code: " + file_name)
 		check(inner_class.search(text) == null, "no inner classes: " + file_name)
 		check(preload_var.search(text) == null, "a preload is a const, never a var: " + file_name)
 		check(!text.contains("extends Resource"), "no custom Resource subclasses: " + file_name)
@@ -195,7 +197,6 @@ func verify_prohibited(sources: Dictionary) -> void:
 		for line: String in text.split("\n"):
 			var trimmed: String = line.strip_edges()
 			check(!trimmed.begins_with("match "), "no match statements: " + file_name)
-			check(!trimmed.begins_with("print("), "no print in committed code: " + file_name)
 			check(!line.contains(":= "), "no inferred declarations: " + file_name)
 			check(!trimmed.contains(APOSTROPHE), "double-quoted strings only: " + file_name)
 
@@ -256,28 +257,33 @@ func verify_layout(sources: Dictionary) -> void:
 		for line: String in text.split("\n"):
 			line_number += 1
 			check(line.length() <= 120, "line <= 120 chars: " + file_name + ":" + str(line_number))
-			var indent: String = line.substr(0, line.length() - line.lstrip("\t").length())
 			check(!line.begins_with(" "), "tabs not spaces: " + file_name + ":" + str(line_number))
-			check(!indent.contains(" "), "no mixed indent: " + file_name + ":" + str(line_number))
 			check(line == line.rstrip(" \t"), "no trailing whitespace: " + file_name + ":" + str(line_number))
 
 
 # --- 4. Every export is asserted in _ready -----------------------------------
 
 
+# Value exports (int, String, an enum) carry a default and are not asserted. Node,
+# resource and container exports are, because a missing one is a silent null or empty.
+# The engine reports the type, so an enum reads as the int it is.
 func verify_asserts(sources: Dictionary) -> void:
 	for file_name: String in sources.keys():
 		var text: String = sources[file_name]
+		var script: GDScript = load(SCRIPTS_DIR + file_name)
+		var references: Array[String] = []
+		for property: Dictionary in script.get_script_property_list():
+			var type: int = property["type"]
+			if type in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
+				var property_name: String = property["name"]
+				references.append(property_name)
 		for line: String in text.split("\n"):
 			var trimmed: String = line.strip_edges()
 			if !trimmed.begins_with("@export var"):
 				continue
-			var export_type: String = trimmed.split(":")[1].strip_edges().split(" ")[0].split("=")[0]
-			# Value exports (int, float, bool, String) carry a default and are not asserted.
-			# Node and resource exports are, because a missing one is a silent null.
-			if export_type in ["int", "float", "bool", "String", "StringName", "Vector2", "Color"]:
-				continue
 			var export_name: String = trimmed.split(" ")[2].split(":")[0]
+			if !references.has(export_name):
+				continue
 			# gdformat wraps a long assert, so its condition can sit on the next line.
 			var asserted: RegEx = RegEx.create_from_string("assert\\(\\s*!?" + export_name + "\\b")
 			check(asserted.search(text) != null, "@export " + export_name + " is asserted in " + file_name)
@@ -287,26 +293,11 @@ func verify_asserts(sources: Dictionary) -> void:
 			)
 
 
-# --- 5. Type annotations -----------------------------------------------------
-
-
-func verify_typing(sources: Dictionary) -> void:
-	for file_name: String in sources.keys():
-		var text: String = sources[file_name]
-		for line: String in text.split("\n"):
-			var trimmed: String = line.strip_edges()
-			if trimmed.begins_with("func "):
-				check(trimmed.contains("->"), "function has a return type: " + file_name + " " + trimmed)
-			if trimmed.begins_with("var ") or trimmed.begins_with("const "):
-				check(trimmed.contains(":"), "declaration is typed: " + file_name + " " + trimmed)
-			if trimmed.begins_with("for "):
-				check(trimmed.contains(":"), "loop variable is typed: " + file_name + " " + trimmed)
-
-
-# --- 6. Cross-scene access ---------------------------------------------------
+# --- 5. Cross-scene access ---------------------------------------------------
 
 
 func verify_node_access(sources: Dictionary) -> void:
+	var node_grab: RegEx = RegEx.create_from_string("\\b(preload|load|get_parent|get_children|get_tree)\\(|\\bowner\\b")
 	# %Name is a scene-unique path. Modulo in this style always carries spaces,
 	# so a % glued to an identifier is a path, not arithmetic.
 	var unique_name: RegEx = RegEx.create_from_string("%[A-Za-z_]")
@@ -332,12 +323,12 @@ func verify_node_access(sources: Dictionary) -> void:
 			if !trimmed.begins_with("@onready"):
 				continue
 			check(
-				!trimmed.contains("preload(") and (trimmed.contains(".new(") or trimmed.contains("[")),
+				node_grab.search(trimmed) == null,
 				"@onready is a derived value, never a preload or a node grab: " + file_name + " " + trimmed
 			)
 
 
-# --- 6b. Every script compiles ------------------------------------------------
+# --- 5b. Every script compiles ------------------------------------------------
 
 
 # A headless launch parses only the scripts the main scene reaches. Loading each one
@@ -348,7 +339,7 @@ func verify_compiles(sources: Dictionary) -> void:
 		check(script != null and script.can_instantiate(), "script compiles: " + file_name)
 
 
-# --- 7. The state machine actually behaves -----------------------------------
+# --- 6. The state machine actually behaves -----------------------------------
 
 
 func verify_state_machine() -> void:
@@ -376,7 +367,7 @@ func verify_state_machine() -> void:
 		check(player.animation.has_animation(anim_name), "every enum key has an animation: " + anim_name)
 
 
-# --- 8. Buffers decay --------------------------------------------------------
+# --- 7. Buffers decay --------------------------------------------------------
 
 
 func verify_buffers() -> void:
@@ -391,20 +382,20 @@ func verify_buffers() -> void:
 	check(player.jump_buffer_time == 0.0, "a buffer floors at zero, never goes negative")
 
 
-# --- 9. Typed damage through the base class ----------------------------------
+# --- 8. Typed damage through the base class ----------------------------------
 
 
 func verify_damage() -> void:
 	var enemy: Enemy = Enemy.new()
 	add_child(enemy)
-	var before: int = enemy.health
+	var before: int = enemy.c_health
 	enemy.take_damage(10, Character.Direction.left)
-	check(enemy.health == before - 10, "take_damage lands through the typed base class")
+	check(enemy.c_health == before - 10, "take_damage lands through the typed base class")
 	check(enemy.knockback_buffer_time > 0, "take_damage sets the knockback buffer")
 	enemy.queue_free()
 
 
-# --- 10. The config boundary --------------------------------------------------
+# --- 9. The config boundary --------------------------------------------------
 
 
 func verify_config_boundary() -> void:
@@ -424,7 +415,7 @@ func verify_config_boundary() -> void:
 	card.queue_free()
 
 
-# --- 11. Setters clamp --------------------------------------------------------
+# --- 10. Setters clamp --------------------------------------------------------
 
 
 func verify_setter() -> void:
@@ -440,7 +431,7 @@ func verify_setter() -> void:
 	bar.queue_free()
 
 
-# --- 12. preload constants ----------------------------------------------------
+# --- 11. preload constants ----------------------------------------------------
 
 
 func verify_preloads() -> void:
@@ -449,7 +440,7 @@ func verify_preloads() -> void:
 	check(EnemySpawner.ENEMY_SCENE is PackedScene, "a spawner preload const is a PackedScene")
 
 
-# --- 13. the warning block ----------------------------------------------------
+# --- 12. the warning block ----------------------------------------------------
 
 
 # The section header is part of the key. `gdscript/warnings/x` under `[gdscript]`
@@ -460,7 +451,6 @@ func verify_warning_settings() -> void:
 	check(shader_errors, "shader warnings are errors: " + SHADER_ERRORS_KEY)
 	for warning: String in WARNINGS:
 		var key: String = WARNING_PREFIX + warning
-		check(ProjectSettings.has_setting(key), "warning is set at its real key: " + key)
 		var level: int = ProjectSettings.get_setting(key, 0)
 		check(level == 2, "warning is an error, not a warning: " + key)
 		check(

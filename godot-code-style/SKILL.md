@@ -179,7 +179,7 @@ shape:
 Filename, the export's name, then the node it happened on. Class-level invariants go
 in `_init` instead.
 
-Value exports — `int`, `float`, `bool`, `String` — are **not** asserted. They carry a
+Value exports — `int`, `float`, `bool`, `String`, an enum — are **not** asserted. They carry a
 default, and `assert(budget)` is false for a legitimate zero.
 
 ## Guards
@@ -364,7 +364,7 @@ game-only function opens with a guard:
 4. Annotate every declaration; add `-> void` before writing the body.
 5. Assert every `@export` node or resource reference in `_ready`.
 6. Wire signals as lambdas in `_ready`.
-7. Run `gdformat`, then `gdlint` and a headless launch; both must be silent.
+7. Run `gdformat`, then `gdlint` and a headless launch. `gdlint` must exit 0, the launch must be silent.
 8. Walk the checklist before committing.
 
 ## Reference

@@ -161,8 +161,9 @@ replace — `trailing-whitespace`, `unnecessary-pass`, `unused-argument`,
 `max-file-lines` and the rest still fire. Verified. So do not dump the full default
 config with `gdlint -d`; this short file is the whole thing.
 
-Four of these lines narrow a rule to the one form the style allows. One widens a
-rule to accept a form the style requires, `function-variable-name` repeats the 4.8.0
+Three of these lines narrow a rule to the one form the style allows. `enum-element-name`
+swaps SCREAMING_SNAKE for lowercase. `class-variable-name` also accepts the one
+SCREAMING `var` the style allows. `function-variable-name` repeats the 4.8.0
 default because 4.5.0 rejects `var _error`, the line length widens 100 to 120, and the
 order list moves the signals and the `@onready` vars. None of them turns a check off. The `disable:` list stays empty.
 
@@ -285,7 +286,7 @@ autoload. It does not register autoloads, so every script that names one fails w
 - [ ] `gdformat --check` is clean with `line_length: 120`. Tabs, not spaces.
 - [ ] Every export sits under an `@export_category`, a single one included, and every one asserted in `_ready` with
       the `"<file>.gd - @export <name> is not set in the editor on: " + self.name`
-      message. Value exports (`int`, `float`, `bool`, `String`) are not asserted.
+      message. Value exports (`int`, `float`, `bool`, `String`, an enum) are not asserted.
 - [ ] Every signal is emitted from a typed method on its declaring class, never by a
       bare `emit()` from a caller. `emit` is varargs and checks nothing. A gdUnit4 suite
       may emit an engine signal of the scene under test to stand in for the input.

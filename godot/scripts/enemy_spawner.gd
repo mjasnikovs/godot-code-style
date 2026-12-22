@@ -28,6 +28,7 @@ func _process(delta: float) -> void:
 		return
 	_spawn_time = SPAWN_BUFFER_TIME
 	spawn()
+	_spawning = budget > 0
 
 
 func spawn() -> void:
