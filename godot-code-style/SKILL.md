@@ -149,8 +149,8 @@ These are the decisions that repeat. Full form and rationale in
 A ladder that only picks a value per enum member is a `const Dictionary` instead
 (`reference/patterns.md`, 8). Three rules ride along with them. Physics belongs in `_physics_process`, and so does a
 camera that follows a physics body; other visual, UI and timing logic belongs in `_process`. Negation is `!`, not `not`. And **no method is
-ever called through `owner` or `get_parent()`** — both are typed `Node`, so the call
-is unsafe by construction. Take an `@export` reference to the real class instead:
+ever called through `owner` or `get_parent()`** — both are typed `Node`, so the
+compiler refuses any method the real class adds, and one rule covers every call. Take an `@export` reference to the real class instead:
 
 ```gdscript
 @export_category("Nodes")

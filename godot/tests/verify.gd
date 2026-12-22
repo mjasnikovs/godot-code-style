@@ -165,6 +165,7 @@ func verify_prohibited(sources: Dictionary) -> void:
 	# `is not` and `not in` are operators of their own and stay legal.
 	var not_keyword: RegEx = RegEx.create_from_string("(?<!\\bis )\\bnot\\b(?! in\\b)")
 	var print_call: RegEx = RegEx.create_from_string("(?<![\\w.])print(s|t|raw|_rich|_debug)?\\(")
+	var doc_comment: RegEx = RegEx.create_from_string("(?m)^[^\\x22#]*##")
 	# The compiler lets a const that preloads a script through without a type.
 	var untyped_const: RegEx = RegEx.create_from_string("(?m)^\\s*const\\s+\\w+\\s*=")
 	var preload_var: RegEx = RegEx.create_from_string("(?m)^\\s*(@\\w+\\s+)?var\\s.*\\bpreload\\(")
@@ -177,7 +178,7 @@ func verify_prohibited(sources: Dictionary) -> void:
 		# Comments are stripped from text, so what lives in a comment is read from raw.
 		check(!raw.contains("gdlint:"), "no gdlint suppression: " + file_name)
 		check(!raw.contains("gdformat:"), "no gdformat suppression: " + file_name)
-		check(!raw.contains("##"), "no doc-comments: " + file_name)
+		check(doc_comment.search(raw) == null, "no doc-comments: " + file_name)
 		check(!text.contains("Vector2i"), "no Vector2i: " + file_name)
 		check(static_member.search(text) == null, "no static functions or variables: " + file_name)
 		check(!text.contains("@tool"), "no tool scripts: " + file_name)
@@ -267,8 +268,8 @@ func verify_layout(sources: Dictionary) -> void:
 # --- 4. Every export is asserted in _ready -----------------------------------
 
 
-# Value exports (int, String, an enum) carry a default and are not asserted. Node,
-# resource and container exports are, because a missing one is a silent null or empty.
+# Value exports (int, String, an enum) carry a default and are not asserted. Node and
+# resource exports are, and arrays of them, because a missing one is silent.
 # The engine reports the type, so an enum reads as the int it is.
 func verify_asserts(sources: Dictionary) -> void:
 	for file_name: String in sources.keys():
@@ -277,8 +278,10 @@ func verify_asserts(sources: Dictionary) -> void:
 		var references: Array[String] = []
 		for property: Dictionary in script.get_script_property_list():
 			var type: int = property["type"]
-			# Every type from NodePath up is a reference or a container; below it are values.
-			if type >= TYPE_NODE_PATH:
+			# The hint of a typed array opens with its element type. An array of values may be empty.
+			var hint: String = property["hint_string"]
+			var holds_objects: bool = type == TYPE_ARRAY and hint.begins_with(str(TYPE_OBJECT))
+			if type == TYPE_OBJECT or holds_objects:
 				var property_name: String = property["name"]
 				references.append(property_name)
 		for line: String in text.split("\n"):
@@ -301,6 +304,7 @@ func verify_asserts(sources: Dictionary) -> void:
 
 
 func verify_node_access(sources: Dictionary) -> void:
+	var node_call: RegEx = RegEx.create_from_string("\\b(owner|get_parent\\(\\))\\.\\w+\\(")
 	# get_node and find_child are refused in the whole file further down.
 	var node_grab: RegEx = RegEx.create_from_string(
 		"\\b(preload|load|get_parent|get_children|get_tree|get_viewport|get_window|find_parent)\\(|\\bowner\\b"
@@ -312,10 +316,7 @@ func verify_node_access(sources: Dictionary) -> void:
 		var raw: String = sources[file_name]
 		var text: String = strip_noise(raw)
 		check(!text.contains("get_tree().get_root().get_node"), "no raw root grabs outside the autoload: " + file_name)
-		check(
-			!text.contains("owner.take_damage") and !text.contains("get_parent().take_damage"),
-			"no method calls through a Node-typed reference: " + file_name
-		)
+		check(node_call.search(text) == null, "no method calls through owner or get_parent(): " + file_name)
 		check(!text.contains("$"), "no $ scene paths: " + file_name)
 		check(!unique_name.search(text), "no %UniqueName scene paths: " + file_name)
 		check(!text.contains("get_node(") and !text.contains("get_node_or_null("), "no get_node calls: " + file_name)

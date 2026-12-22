@@ -234,7 +234,7 @@ nothing breaks when the order changes:
 `get_child(0)` is not fine. It is a path with a number instead of a name.
 
 `self.owner` stays legal for a child script reaching the character it belongs to,
-for `name` and other `Node` members only. See the base-class rule below.
+for `name` and other `Node` properties only, never a method. See the base-class rule below.
 
 ## 6. Assertions
 
