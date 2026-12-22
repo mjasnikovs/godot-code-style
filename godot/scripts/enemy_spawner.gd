@@ -17,18 +17,17 @@ func _ready() -> void:
 	assert(
 		!spawn_points.is_empty(), "enemy_spawner.gd - @export spawn_points is not set in the editor on: " + self.name
 	)
-	_spawning = budget > 0
+	_spawning = true
 
 
 func _process(delta: float) -> void:
-	if !_spawning:
+	if !_spawning or budget <= 0:
 		return
 	_spawn_time = maxf(0.0, _spawn_time - delta)
 	if _spawn_time > 0:
 		return
 	_spawn_time = SPAWN_BUFFER_TIME
 	spawn()
-	_spawning = budget > 0
 
 
 func spawn() -> void:

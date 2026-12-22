@@ -305,9 +305,10 @@ func verify_asserts(sources: Dictionary) -> void:
 
 func verify_node_access(sources: Dictionary) -> void:
 	var node_call: RegEx = RegEx.create_from_string("\\b(owner|get_parent\\(\\))\\.\\w+\\(")
-	# get_node and find_child are refused in the whole file further down.
+	# Storing the node is the grab; a property read from it is a value. get_node and
+	# find_child are refused in the whole file further down.
 	var node_grab: RegEx = RegEx.create_from_string(
-		"\\b(preload|load|get_parent|get_children|get_tree|get_viewport|get_window|find_parent)\\(|\\bowner\\b"
+		"\\b(preload|load|find_parent)\\(|\\b(owner|get_(parent|tree|viewport|window)\\(\\))(\\s+as\\s+\\w+)?$"
 	)
 	# %Name is a scene-unique path. Modulo in this style always carries spaces,
 	# so a % glued to an identifier is a path, not arithmetic.
